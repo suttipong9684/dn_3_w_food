@@ -1,5 +1,9 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { AddToCartButton } from "@/components/cart/AddToCartButton";
+import { CartHeaderButton } from "@/components/cart/CartHeaderButton";
+import { CartProvider } from "@/components/cart/CartProvider";
+import { MenuCatalogRegistrar } from "@/components/menu/MenuCatalogRegistrar";
 import { formatTHB } from "@/lib/format";
 import { getMenu } from "@/server/menu-service";
 
@@ -12,23 +16,37 @@ async function MenuContent() {
 
   if (categoriesWithItems.length === 0) {
     return (
-      <div
-        role="status"
-        className="rounded-2xl border border-dashed border-stone-300 bg-white/70 px-6 py-12 text-center"
-      >
-        <p className="text-lg font-semibold text-stone-800">
-          ยังไม่มีเมนูในขณะนี้
-        </p>
-        <p className="mt-2 text-sm text-stone-600">
-          กรุณากลับมาใหม่อีกครั้ง
-        </p>
-      </div>
+      <>
+        <MenuCatalogRegistrar menuItems={[]} />
+        <div
+          role="status"
+          className="rounded-2xl border border-dashed border-stone-300 bg-white/70 px-6 py-12 text-center"
+        >
+          <p className="text-lg font-semibold text-stone-800">
+            ยังไม่มีเมนูในขณะนี้
+          </p>
+          <p className="mt-2 text-sm text-stone-600">
+            กรุณากลับมาใหม่อีกครั้ง
+          </p>
+        </div>
+      </>
     );
   }
 
+  const menuCatalog = categories.flatMap((category) =>
+    category.menuItems.map((menuItem) => ({
+      id: menuItem.id,
+      name: menuItem.name,
+      priceSatang: menuItem.priceSatang,
+      isAvailable: menuItem.isAvailable,
+    })),
+  );
+
   return (
-    <div className="space-y-8">
-      {categoriesWithItems.map((category) => (
+    <>
+      <MenuCatalogRegistrar menuItems={menuCatalog} />
+      <div className="space-y-8">
+        {categoriesWithItems.map((category) => (
         <section key={category.id} aria-labelledby={`category-${category.id}`}>
           <h2
             id={`category-${category.id}`}
@@ -108,36 +126,46 @@ async function MenuContent() {
                   >
                     {formatTHB(menuItem.priceSatang)}
                   </p>
+                  <AddToCartButton
+                    menuItemId={menuItem.id}
+                    isAvailable={menuItem.isAvailable}
+                  />
                 </div>
               </li>
             ))}
           </ul>
         </section>
       ))}
-    </div>
+      </div>
+    </>
   );
 }
 
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-8 sm:px-6">
-      <header className="mb-8">
-        <p className="text-sm font-medium tracking-wide text-amber-700">
-          ระบบสั่งอาหารล่วงหน้า
-        </p>
-        <h1 className="mt-2 text-3xl font-bold leading-tight text-stone-900 sm:text-4xl">
-          ร้านอาหารบ้านสวน
-        </h1>
-      </header>
-      <Suspense
-        fallback={
-          <p className="text-stone-600" role="status">
-            กำลังโหลดเมนู...
-          </p>
-        }
-      >
-        <MenuContent />
-      </Suspense>
-    </main>
+    <CartProvider>
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-8 sm:px-6">
+        <header className="mb-8 flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium tracking-wide text-amber-700">
+              ระบบสั่งอาหารล่วงหน้า
+            </p>
+            <h1 className="mt-2 text-3xl font-bold leading-tight text-stone-900 sm:text-4xl">
+              ร้านอาหารบ้านสวน
+            </h1>
+          </div>
+          <CartHeaderButton />
+        </header>
+        <Suspense
+          fallback={
+            <p className="text-stone-600" role="status">
+              กำลังโหลดเมนู...
+            </p>
+          }
+        >
+          <MenuContent />
+        </Suspense>
+      </main>
+    </CartProvider>
   );
 }
