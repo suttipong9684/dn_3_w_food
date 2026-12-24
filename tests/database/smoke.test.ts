@@ -1,7 +1,6 @@
 import "dotenv/config";
-import { PrismaPg } from "@prisma/adapter-pg";
 import { afterAll, describe, expect, it } from "vitest";
-import { PrismaClient } from "@/generated/prisma/client";
+import { createPrismaClient } from "@/lib/prisma-client";
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -9,9 +8,7 @@ if (!testDatabaseUrl) {
   throw new Error("TEST_DATABASE_URL must be set to run database tests.");
 }
 
-const prisma = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: testDatabaseUrl }),
-});
+const prisma = createPrismaClient(testDatabaseUrl);
 
 afterAll(async () => {
   await prisma.$disconnect();
