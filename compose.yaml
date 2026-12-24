@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_USER: dn_workshop
+      POSTGRES_PASSWORD: dn_workshop
+      POSTGRES_DB: dn_workshop
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - dn_workshop_postgres_data:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dn_workshop -d dn_workshop"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  dn_workshop_postgres_data:
