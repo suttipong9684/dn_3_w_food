@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
-import { createPrismaClient } from "@/lib/prisma-client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 import { getTestDatabaseUrl, repoRoot } from "./helpers";
 
 export default async function setup() {
