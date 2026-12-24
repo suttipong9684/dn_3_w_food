@@ -1,10 +1,9 @@
 import "dotenv/config";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { createPrismaClient } from "@/lib/prisma-client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 
-export const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
+export const repoRoot = process.cwd();
 
 export function getTestDatabaseUrl(): string {
   const testDatabaseUrl = process.env.TEST_DATABASE_URL;
