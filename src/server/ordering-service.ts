@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
 import type { OrderStatusValue } from "@/lib/order-status";
 import { prisma } from "@/lib/prisma";
 
@@ -23,6 +24,35 @@ const MISSING_MENU_ITEM_MESSAGE =
 
 export const MAX_ORDER_QUANTITY = 99;
 const MAX_CUSTOMER_NAME_LENGTH = 100;
+const STAFF_HISTORY_LIMIT = 20;
+
+export const ACTIVE_ORDER_STATUSES = [
+  "PENDING",
+  "PREPARING",
+  "READY",
+] as const;
+
+export type ActiveOrderStatus = (typeof ACTIVE_ORDER_STATUSES)[number];
+
+const orderViewSelect = {
+  id: true,
+  orderNumber: true,
+  customerName: true,
+  customerPhone: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+  items: {
+    select: {
+      id: true,
+      menuItemId: true,
+      name: true,
+      unitPriceSatang: true,
+      quantity: true,
+    },
+    orderBy: { name: "asc" },
+  },
+} satisfies Prisma.OrderSelect;
 
 export type PlaceOrderResult =
   | { ok: true; orderId: string }
@@ -45,6 +75,16 @@ export type OrderView = {
   createdAt: Date;
   updatedAt: Date;
   items: OrderItemView[];
+};
+
+export type StaffBoardColumn = {
+  status: ActiveOrderStatus;
+  orders: OrderView[];
+};
+
+export type StaffBoardView = {
+  columns: StaffBoardColumn[];
+  history: OrderView[];
 };
 
 type ValidationFailure = { message: string };
@@ -303,24 +343,30 @@ export async function getOrder(id: string): Promise<OrderView | null> {
 
   return prisma.order.findUnique({
     where: { id },
-    select: {
-      id: true,
-      orderNumber: true,
-      customerName: true,
-      customerPhone: true,
-      status: true,
-      createdAt: true,
-      updatedAt: true,
-      items: {
-        select: {
-          id: true,
-          menuItemId: true,
-          name: true,
-          unitPriceSatang: true,
-          quantity: true,
-        },
-        orderBy: { name: "asc" },
-      },
-    },
+    select: orderViewSelect,
   });
+}
+
+export async function getStaffBoard(): Promise<StaffBoardView> {
+  const [activeOrders, history] = await Promise.all([
+    prisma.order.findMany({
+      where: { status: { in: [...ACTIVE_ORDER_STATUSES] } },
+      orderBy: [{ createdAt: "asc" }, { orderNumber: "asc" }],
+      select: orderViewSelect,
+    }),
+    prisma.order.findMany({
+      where: { status: { in: ["COMPLETED", "CANCELLED"] } },
+      orderBy: [{ updatedAt: "desc" }, { orderNumber: "desc" }],
+      take: STAFF_HISTORY_LIMIT,
+      select: orderViewSelect,
+    }),
+  ]);
+
+  return {
+    columns: ACTIVE_ORDER_STATUSES.map((status) => ({
+      status,
+      orders: activeOrders.filter((order) => order.status === status),
+    })),
+    history,
+  };
 }
