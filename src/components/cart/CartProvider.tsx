@@ -69,6 +69,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const removeLine = useCallback((menuItemId: string) => {
     updateCartLines((previous) => removeCartLine(previous, menuItemId));
   }, []);
+  const clearCart = useCallback(() => {
+    updateCartLines(() => []);
+  }, []);
 
   const itemCount = useMemo(() => totalItemCount(lines), [lines]);
 
@@ -86,6 +89,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       incrementLine,
       decrementLine,
       removeLine,
+      clearCart,
     }),
     [
       lines,
@@ -100,6 +104,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       incrementLine,
       decrementLine,
       removeLine,
+      clearCart,
     ],
   );
 
