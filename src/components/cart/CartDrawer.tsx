@@ -8,6 +8,7 @@ import {
   resolveCartLines,
 } from "@/lib/cart";
 import { useCart } from "./cart-context";
+import { CheckoutForm } from "./CheckoutForm";
 
 export function CartDrawer() {
   const {
@@ -96,7 +97,16 @@ export function CartDrawer() {
                   className="rounded-xl border border-stone-200 p-3"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <p className="font-semibold text-stone-900">{line.name}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold text-stone-900">
+                        {line.name}
+                      </p>
+                      {line.isAvailable ? null : (
+                        <span className="inline-flex shrink-0 items-center rounded-full bg-red-600 px-2.5 py-0.5 text-xs font-bold text-white">
+                          หมด
+                        </span>
+                      )}
+                    </div>
                     <p className="shrink-0 text-sm text-stone-600">
                       รวม {formatTHB(line.lineTotalSatang)}
                     </p>
@@ -142,12 +152,15 @@ export function CartDrawer() {
             </ul>
           )}
         </div>
-        {resolvedLines.length > 0 ? (
-          <div className="border-t border-stone-200 px-4 py-4 sm:px-6">
-            <p className="flex items-center justify-between text-base font-bold text-stone-900">
-              <span>ยอดรวมตะกร้า</span>
-              <span>{formatTHB(totalSatang)}</span>
-            </p>
+        {hydrated && menuItems !== null ? (
+          <div className="shrink-0 border-t border-stone-200 px-4 py-4 sm:px-6">
+            {resolvedLines.length > 0 ? (
+              <p className="flex items-center justify-between text-base font-bold text-stone-900">
+                <span>ยอดรวมตะกร้า</span>
+                <span>{formatTHB(totalSatang)}</span>
+              </p>
+            ) : null}
+            <CheckoutForm resolvedLines={resolvedLines} />
           </div>
         ) : null}
       </aside>

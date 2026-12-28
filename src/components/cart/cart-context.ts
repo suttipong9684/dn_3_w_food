@@ -16,6 +16,7 @@ export type CartContextValue = {
   incrementLine: (menuItemId: string) => void;
   decrementLine: (menuItemId: string) => void;
   removeLine: (menuItemId: string) => void;
+  clearCart: () => void;
 };
 
 export const CartContext = createContext<CartContextValue | null>(null);
