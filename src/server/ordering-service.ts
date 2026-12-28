@@ -1,6 +1,12 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
-import type { OrderStatusValue } from "@/lib/order-status";
+import {
+  ACTIVE_ORDER_STATUSES,
+  canTransitionOrderStatus,
+  isOrderStatusValue,
+  type ActiveOrderStatus,
+  type OrderStatusValue,
+} from "@/lib/order-status";
 import { prisma } from "@/lib/prisma";
 
 const GENERIC_ERROR_MESSAGE =
@@ -21,18 +27,18 @@ const INVALID_PRICE_MESSAGE =
   "ราคาสินค้าในตะกร้าไม่ถูกต้อง กรุณารีเฟรชหน้าเมนู";
 const MISSING_MENU_ITEM_MESSAGE =
   "ไม่พบเมนูบางรายการในตะกร้า กรุณารีเฟรชหน้าเมนู";
+const ORDER_STATUS_CHANGED_MESSAGE =
+  "สถานะคำสั่งซื้อมีการเปลี่ยนแปลงแล้ว กรุณาตรวจสอบข้อมูลล่าสุด";
+const ORDER_STATUS_TRANSITION_INVALID_MESSAGE =
+  "ไม่สามารถเปลี่ยนสถานะคำสั่งซื้อนี้ได้";
+const ORDER_STATUS_CHANGE_ERROR_MESSAGE =
+  "เกิดข้อผิดพลาดในการเปลี่ยนสถานะคำสั่งซื้อ กรุณาลองใหม่อีกครั้ง";
 
 export const MAX_ORDER_QUANTITY = 99;
 const MAX_CUSTOMER_NAME_LENGTH = 100;
 const STAFF_HISTORY_LIMIT = 20;
 
-export const ACTIVE_ORDER_STATUSES = [
-  "PENDING",
-  "PREPARING",
-  "READY",
-] as const;
-
-export type ActiveOrderStatus = (typeof ACTIVE_ORDER_STATUSES)[number];
+export { ACTIVE_ORDER_STATUSES, type ActiveOrderStatus };
 
 const orderViewSelect = {
   id: true,
@@ -56,6 +62,10 @@ const orderViewSelect = {
 
 export type PlaceOrderResult =
   | { ok: true; orderId: string }
+  | { ok: false; message: string };
+
+export type ChangeOrderStatusResult =
+  | { ok: true }
   | { ok: false; message: string };
 
 export type OrderItemView = {
@@ -345,6 +355,44 @@ export async function getOrder(id: string): Promise<OrderView | null> {
     where: { id },
     select: orderViewSelect,
   });
+}
+
+export async function changeOrderStatus(
+  orderId: string,
+  expectedStatus: OrderStatusValue,
+  targetStatus: OrderStatusValue,
+): Promise<ChangeOrderStatusResult> {
+  try {
+    if (
+      typeof orderId !== "string" ||
+      orderId.length === 0 ||
+      !isOrderStatusValue(expectedStatus) ||
+      !isOrderStatusValue(targetStatus) ||
+      !canTransitionOrderStatus(expectedStatus, targetStatus)
+    ) {
+      return { ok: false, message: ORDER_STATUS_TRANSITION_INVALID_MESSAGE };
+    }
+
+    const result = await prisma.order.updateMany({
+      where: {
+        id: orderId,
+        status: expectedStatus,
+      },
+      data: {
+        status: targetStatus,
+        updatedAt: new Date(),
+      },
+    });
+
+    if (result.count === 0) {
+      return { ok: false, message: ORDER_STATUS_CHANGED_MESSAGE };
+    }
+
+    return { ok: true };
+  } catch (error) {
+    console.error("Failed to change order status:", error);
+    return { ok: false, message: ORDER_STATUS_CHANGE_ERROR_MESSAGE };
+  }
 }
 
 export async function getStaffBoard(): Promise<StaffBoardView> {
