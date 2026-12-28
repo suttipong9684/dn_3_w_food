@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { formatTHB } from "@/lib/format";
 import { ORDER_STATUS_LABELS } from "@/lib/order-status";
+import { orderTotalSatang } from "@/lib/order-total";
 import { getOrder } from "@/server/ordering-service";
 
 export default async function OrderPage({
@@ -16,10 +17,7 @@ export default async function OrderPage({
     notFound();
   }
 
-  const totalSatang = order.items.reduce(
-    (total, item) => total + item.unitPriceSatang * item.quantity,
-    0,
-  );
+  const totalSatang = orderTotalSatang(order.items);
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:px-6">

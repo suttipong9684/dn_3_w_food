@@ -1,55 +1,26 @@
-import { expect, test, type Page } from "@playwright/test";
-import { createTestPrismaClient } from "../database/helpers";
+import { expect, test } from "@playwright/test";
+import { CART_STORAGE_KEY } from "../../src/lib/cart";
+import {
+  clearMenuData,
+  createTestPrismaClient,
+  resetApplicationData,
+} from "../database/helpers";
+import { menuItemCard, seedMenu } from "./helpers";
 
-const CART_STORAGE_KEY = "dn-workshop.cart.v1";
 const prisma = createTestPrismaClient();
 
 test.beforeEach(async () => {
-  await prisma.$transaction([
-    prisma.orderItem.deleteMany(),
-    prisma.order.deleteMany(),
-    prisma.menuItem.deleteMany(),
-    prisma.category.deleteMany(),
-  ]);
+  await resetApplicationData(prisma);
 });
 
 test.afterAll(async () => {
   await prisma.$disconnect();
 });
 
-async function seedMenu(
-  items: Array<{ name: string; priceSatang: number; isAvailable?: boolean }>,
-  categoryName = "จานหลัก",
-) {
-  const category = await prisma.category.create({
-    data: {
-      name: categoryName,
-      sortOrder: 1,
-      menuItems: {
-        create: items.map((item, index) => ({
-          name: item.name,
-          priceSatang: item.priceSatang,
-          isAvailable: item.isAvailable ?? true,
-          sortOrder: index + 1,
-        })),
-      },
-    },
-    include: { menuItems: true },
-  });
-
-  return category.menuItems;
-}
-
-function menuItemCard(page: Page, name: string) {
-  return page
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name }) });
-}
-
 test("adds an available MenuItem to the Cart and increments it when added again", async ({
   page,
 }) => {
-  await seedMenu([{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
+  await seedMenu(prisma, [{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
 
   await page.goto("/");
 
@@ -85,7 +56,7 @@ test("adds an available MenuItem to the Cart and increments it when added again"
 test("supports multiple Cart lines with quantity controls and correct totals in baht", async ({
   page,
 }) => {
-  await seedMenu([
+  await seedMenu(prisma, [
     { name: "ข้าวผัดกุ้ง", priceSatang: 8500 },
     { name: "ชาไทยเย็น", priceSatang: 3500 },
   ]);
@@ -135,7 +106,7 @@ test("supports multiple Cart lines with quantity controls and correct totals in 
 test("removes a line when decrementing from one or using remove, and shows a Thai empty state", async ({
   page,
 }) => {
-  await seedMenu([
+  await seedMenu(prisma, [
     { name: "ข้าวผัดกุ้ง", priceSatang: 8500 },
     { name: "ชาไทยเย็น", priceSatang: 3500 },
   ]);
@@ -190,7 +161,7 @@ test("removes a line when decrementing from one or using remove, and shows a Tha
 test("does not allow adding a sold-out MenuItem to the Cart", async ({
   page,
 }) => {
-  await seedMenu([
+  await seedMenu(prisma, [
     { name: "ข้าวผัดกุ้ง", priceSatang: 8500, isAvailable: true },
     {
       name: "ก๋วยเตี๋ยวเรือเนื้อวัว",
@@ -227,7 +198,7 @@ test("does not allow adding a sold-out MenuItem to the Cart", async ({
 test("persists the Cart in localStorage with only MenuItem ids and quantities, survives reload, and makes no server calls", async ({
   page,
 }) => {
-  const [item] = await seedMenu([{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
+  const [item] = await seedMenu(prisma, [{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
 
   expect(item).toBeDefined();
 
@@ -299,7 +270,7 @@ test("persists the Cart in localStorage with only MenuItem ids and quantities, s
 test("merges duplicate stored lines, drops malformed entries, and removes lines for missing MenuItems", async ({
   page,
 }) => {
-  const items = await seedMenu([
+  const items = await seedMenu(prisma, [
     { name: "ข้าวผัดกุ้ง", priceSatang: 8500 },
     { name: "ชาไทยเย็น", priceSatang: 3500 },
   ]);
@@ -376,7 +347,7 @@ test("merges duplicate stored lines, drops malformed entries, and removes lines 
 test("ignores malformed stored Cart data and shows an empty Cart", async ({
   page,
 }) => {
-  await seedMenu([{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
+  await seedMenu(prisma, [{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
 
   await page.goto("/");
 
@@ -409,7 +380,7 @@ test("ignores malformed stored Cart data and shows an empty Cart", async ({
 });
 
 test("drops stale Cart lines when the Menu is empty", async ({ page }) => {
-  await seedMenu([{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
+  await seedMenu(prisma, [{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
 
   await page.goto("/");
 
@@ -421,10 +392,7 @@ test("drops stale Cart lines when the Menu is empty", async ({ page }) => {
 
   await expect(cartButton).toContainText("1");
 
-  await prisma.$transaction([
-    prisma.menuItem.deleteMany(),
-    prisma.category.deleteMany(),
-  ]);
+  await clearMenuData(prisma);
 
   await page.reload();
 
@@ -447,7 +415,7 @@ test("drops stale Cart lines when the Menu is empty", async ({ page }) => {
 test("resolves Cart names and prices from the current Menu data instead of browser snapshots", async ({
   page,
 }) => {
-  const [item] = await seedMenu([{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
+  const [item] = await seedMenu(prisma, [{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
 
   expect(item).toBeDefined();
 
@@ -505,7 +473,7 @@ test.describe("mobile viewport", () => {
   test("Cart drawer and quantity controls are usable on a mobile viewport", async ({
     page,
   }) => {
-    await seedMenu([
+    await seedMenu(prisma, [
       { name: "ข้าวผัดกุ้ง", priceSatang: 8500 },
       { name: "ชาไทยเย็น", priceSatang: 3500 },
     ]);

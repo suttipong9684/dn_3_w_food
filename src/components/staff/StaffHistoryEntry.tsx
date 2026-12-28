@@ -1,13 +1,11 @@
 import { formatBangkokDateTime } from "@/lib/datetime";
 import { formatTHB } from "@/lib/format";
 import { ORDER_STATUS_LABELS } from "@/lib/order-status";
+import { orderTotalSatang } from "@/lib/order-total";
 import type { OrderView } from "@/server/ordering-service";
 
 export function StaffHistoryEntry({ order }: { order: OrderView }) {
-  const totalSatang = order.items.reduce(
-    (total, item) => total + item.unitPriceSatang * item.quantity,
-    0,
-  );
+  const totalSatang = orderTotalSatang(order.items);
   const isCompleted = order.status === "COMPLETED";
 
   return (

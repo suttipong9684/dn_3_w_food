@@ -35,6 +35,11 @@ export const ORDER_STATUS_TRANSITIONS: Record<
   CANCELLED: [],
 };
 
+export const TERMINAL_ORDER_STATUSES: readonly OrderStatusValue[] =
+  ORDER_STATUS_VALUES.filter(
+    (status) => ORDER_STATUS_TRANSITIONS[status].length === 0,
+  );
+
 const NEXT_STEP_ACTION_LABELS: Partial<Record<OrderStatusValue, string>> = {
   PENDING: "เริ่มทำ",
   PREPARING: "พร้อมรับ",

@@ -4,6 +4,7 @@ import {
   formatElapsedTimeThai,
 } from "@/lib/datetime";
 import { formatTHB } from "@/lib/format";
+import { orderTotalSatang } from "@/lib/order-total";
 import type { OrderView } from "@/server/ordering-service";
 
 export function StaffOrderCard({
@@ -15,10 +16,7 @@ export function StaffOrderCard({
   now: Date;
   actions?: ReactNode;
 }) {
-  const totalSatang = order.items.reduce(
-    (total, item) => total + item.unitPriceSatang * item.quantity,
-    0,
-  );
+  const totalSatang = orderTotalSatang(order.items);
 
   return (
     <article

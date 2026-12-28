@@ -1,15 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { createTestPrismaClient, runSeedScript } from "../database/helpers";
+import {
+  clearMenuData,
+  createTestPrismaClient,
+  resetApplicationData,
+  runSeedScript,
+} from "../database/helpers";
 
 const prisma = createTestPrismaClient();
 
 test.beforeEach(async () => {
-  await prisma.$transaction([
-    prisma.orderItem.deleteMany(),
-    prisma.order.deleteMany(),
-    prisma.menuItem.deleteMany(),
-    prisma.category.deleteMany(),
-  ]);
+  await resetApplicationData(prisma);
 });
 
 test.afterAll(async () => {
@@ -324,10 +324,7 @@ test("shows a Thai empty state when the Menu has no MenuItems", async ({
     page.getByRole("heading", { level: 3, name: "ข้าวผัดกุ้ง" }),
   ).toBeVisible();
 
-  await prisma.$transaction([
-    prisma.menuItem.deleteMany(),
-    prisma.category.deleteMany(),
-  ]);
+  await clearMenuData(prisma);
 
   await page.reload();
 

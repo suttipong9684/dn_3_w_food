@@ -1,5 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createTestPrismaClient, runSeedScript } from "./helpers";
+import {
+  createTestPrismaClient,
+  resetApplicationData,
+  runSeedScript,
+} from "./helpers";
 
 const prisma = createTestPrismaClient();
 
@@ -40,16 +44,9 @@ async function readMenuState(): Promise<SeededMenuState> {
   }));
 }
 
-async function resetApplicationData() {
-  await prisma.$transaction([
-    prisma.orderItem.deleteMany(),
-    prisma.order.deleteMany(),
-    prisma.menuItem.deleteMany(),
-    prisma.category.deleteMany(),
-  ]);
-}
-
-beforeEach(resetApplicationData);
+beforeEach(async () => {
+  await resetApplicationData(prisma);
+});
 
 afterAll(async () => {
   await prisma.$disconnect();

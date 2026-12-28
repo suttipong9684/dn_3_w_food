@@ -1,12 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { DialogOverlay } from "@/components/ui/DialogOverlay";
 import { formatTHB } from "@/lib/format";
-import {
-  cartTotalSatang,
-  MAX_CART_QUANTITY,
-  resolveCartLines,
-} from "@/lib/cart";
+import { MAX_ITEM_QUANTITY } from "@/lib/order-quantity";
+import { cartTotalSatang, resolveCartLines } from "@/lib/cart";
 import { useCart } from "./cart-context";
 import { CheckoutForm } from "./CheckoutForm";
 
@@ -22,21 +19,6 @@ export function CartDrawer() {
     removeLine,
   } = useCart();
 
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        closeCart();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, closeCart]);
-
   if (!isOpen) {
     return null;
   }
@@ -47,12 +29,7 @@ export function CartDrawer() {
   const totalSatang = cartTotalSatang(resolvedLines);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div
-        className="absolute inset-0 bg-stone-900/40"
-        aria-hidden="true"
-        onClick={closeCart}
-      />
+    <DialogOverlay onClose={closeCart} align="end">
       <aside
         id="cart-drawer"
         role="dialog"
@@ -133,7 +110,7 @@ export function CartDrawer() {
                       type="button"
                       aria-label={`เพิ่มจำนวน ${line.name}`}
                       onClick={() => incrementLine(line.menuItemId)}
-                      disabled={line.quantity >= MAX_CART_QUANTITY}
+                      disabled={line.quantity >= MAX_ITEM_QUANTITY}
                       className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-stone-300 text-lg font-bold leading-none text-stone-700 transition hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       +
@@ -164,6 +141,6 @@ export function CartDrawer() {
           </div>
         ) : null}
       </aside>
-    </div>
+    </DialogOverlay>
   );
 }

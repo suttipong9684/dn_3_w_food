@@ -1,20 +1,17 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createTestPrismaClient, repoRoot } from "./helpers";
+import {
+  createTestPrismaClient,
+  repoRoot,
+  resetApplicationData,
+} from "./helpers";
 
 const prisma = createTestPrismaClient();
 
-async function resetApplicationData() {
-  await prisma.$transaction([
-    prisma.orderItem.deleteMany(),
-    prisma.order.deleteMany(),
-    prisma.menuItem.deleteMany(),
-    prisma.category.deleteMany(),
-  ]);
-}
-
-beforeEach(resetApplicationData);
+beforeEach(async () => {
+  await resetApplicationData(prisma);
+});
 
 afterAll(async () => {
   await prisma.$disconnect();
@@ -83,7 +80,7 @@ describe("schema defaults", () => {
     expect(menuItem.sortOrder).toBe(0);
   });
 
-  it("defaults Order status to PENDING and assigns createdAt/updatedAt", async () => {
+  it("defaults Order Status to PENDING and assigns createdAt/updatedAt", async () => {
     const order = await prisma.order.create({
       data: { customerName: "สมชาย", customerPhone: "0812345678" },
     });

@@ -1,60 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createTestPrismaClient } from "../database/helpers";
+import { CART_STORAGE_KEY } from "../../src/lib/cart";
+import {
+  createTestPrismaClient,
+  resetApplicationData,
+} from "../database/helpers";
+import { addToCart, menuItemCard, seedMenu } from "./helpers";
 
-const CART_STORAGE_KEY = "dn-workshop.cart.v1";
 const prisma = createTestPrismaClient();
 
 test.beforeEach(async () => {
-  await prisma.$transaction([
-    prisma.orderItem.deleteMany(),
-    prisma.order.deleteMany(),
-    prisma.menuItem.deleteMany(),
-    prisma.category.deleteMany(),
-  ]);
+  await resetApplicationData(prisma);
 });
 
 test.afterAll(async () => {
   await prisma.$disconnect();
 });
-
-async function seedMenu(
-  items: Array<{ name: string; priceSatang: number; isAvailable?: boolean }>,
-  categoryName = "จานหลัก",
-) {
-  const category = await prisma.category.create({
-    data: {
-      name: categoryName,
-      sortOrder: 1,
-      menuItems: {
-        create: items.map((item, index) => ({
-          name: item.name,
-          priceSatang: item.priceSatang,
-          isAvailable: item.isAvailable ?? true,
-          sortOrder: index + 1,
-        })),
-      },
-    },
-    include: { menuItems: true },
-  });
-
-  return category.menuItems;
-}
-
-function menuItemCard(page: Page, name: string) {
-  return page
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name }) });
-}
-
-async function addToCart(page: Page, name: string, times = 1) {
-  const addButton = menuItemCard(page, name).getByRole("button", {
-    name: "เพิ่มลงตะกร้า",
-  });
-
-  for (let index = 0; index < times; index += 1) {
-    await addButton.click();
-  }
-}
 
 async function openCart(page: Page) {
   await page.getByRole("button", { name: /เปิดตะกร้า/ }).click();
@@ -76,7 +36,7 @@ async function fillCheckout(
 test("places an Order from the Cart, clears the Cart, and shows the confirmation with persisted snapshots", async ({
   page,
 }) => {
-  const items = await seedMenu([
+  const items = await seedMenu(prisma, [
     { name: "ข้าวผัดกุ้ง", priceSatang: 8500 },
     { name: "ชาไทยเย็น", priceSatang: 3500 },
   ]);
@@ -184,7 +144,7 @@ test("places an Order from the Cart, clears the Cart, and shows the confirmation
 test("rejects an empty or too-long Customer name with Thai messages and creates no Order", async ({
   page,
 }) => {
-  await seedMenu([{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
+  await seedMenu(prisma, [{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
 
   await page.goto("/");
   await addToCart(page, "ข้าวผัดกุ้ง");
@@ -211,7 +171,7 @@ test("rejects an empty or too-long Customer name with Thai messages and creates 
 test("rejects an invalid Customer phone number with Thai messages and creates no Order", async ({
   page,
 }) => {
-  await seedMenu([{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
+  await seedMenu(prisma, [{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
 
   await page.goto("/");
   await addToCart(page, "ข้าวผัดกุ้ง");
@@ -241,7 +201,7 @@ test("rejects an invalid Customer phone number with Thai messages and creates no
 test("rejects submitting an empty Cart with a Thai message and creates no Order", async ({
   page,
 }) => {
-  await seedMenu([{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
+  await seedMenu(prisma, [{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
 
   await page.goto("/");
 
@@ -268,7 +228,7 @@ test("rejects submitting an empty Cart with a Thai message and creates no Order"
 test("rejects the whole Order when a MenuItem sells out, keeps the Cart, refreshes availability, and creates no Order", async ({
   page,
 }) => {
-  const items = await seedMenu([
+  const items = await seedMenu(prisma, [
     { name: "ข้าวผัดกุ้ง", priceSatang: 8500 },
     { name: "ชาไทยเย็น", priceSatang: 3500 },
   ]);
@@ -331,7 +291,7 @@ test("rejects the whole Order when a MenuItem sells out, keeps the Cart, refresh
 test("rejects an Order when a MenuItem price changes, refreshes the Cart price, and allows resubmission with the current price", async ({
   page,
 }) => {
-  const [item] = await seedMenu([{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
+  const [item] = await seedMenu(prisma, [{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
 
   expect(item).toBeDefined();
 
@@ -394,7 +354,7 @@ test("rejects an Order when a MenuItem price changes, refreshes the Cart price, 
 test("rejects an Order when a Cart line no longer exists in the Menu, creates no Order, and refreshes the Cart", async ({
   page,
 }) => {
-  const [item] = await seedMenu([{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
+  const [item] = await seedMenu(prisma, [{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
 
   expect(item).toBeDefined();
 
@@ -426,7 +386,7 @@ test("rejects an Order when a Cart line no longer exists in the Menu, creates no
 test("renders the current Order Status on each request and keeps OrderItem snapshots", async ({
   page,
 }) => {
-  const [item] = await seedMenu([{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
+  const [item] = await seedMenu(prisma, [{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
 
   expect(item).toBeDefined();
 

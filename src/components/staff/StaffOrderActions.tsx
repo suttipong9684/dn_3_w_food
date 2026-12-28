@@ -1,7 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
+import { DialogOverlay } from "@/components/ui/DialogOverlay";
+import { GENERIC_ORDER_STATUS_CHANGE_ERROR_MESSAGE } from "@/lib/messages";
 import {
   canTransitionOrderStatus,
   getNextOrderAction,
@@ -9,9 +11,6 @@ import {
 } from "@/lib/order-status";
 import { changeOrderStatusAction } from "@/server/order-actions";
 import { useStaffBoardFeedback } from "./StaffBoardFeedback";
-
-const GENERIC_STATUS_CHANGE_ERROR =
-  "เกิดข้อผิดพลาดในการเปลี่ยนสถานะคำสั่งซื้อ กรุณาลองใหม่อีกครั้ง";
 
 export function StaffOrderActions({
   orderId,
@@ -28,30 +27,14 @@ export function StaffOrderActions({
   const dialogTitleId = useId();
   const nextAction = getNextOrderAction(status);
   const canCancel = canTransitionOrderStatus(status, "CANCELLED");
-
-  useEffect(() => {
-    if (!isCancelDialogOpen) {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isPending) {
-        setIsCancelDialogOpen(false);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isCancelDialogOpen, isPending]);
-
-  if (!nextAction && !canCancel) {
-    return null;
-  }
-
-  function closeCancelDialog() {
+  const closeCancelDialog = useCallback(() => {
     if (!inFlightRef.current) {
       setIsCancelDialogOpen(false);
     }
+  }, []);
+
+  if (!nextAction && !canCancel) {
+    return null;
   }
 
   async function applyStatusChange(targetStatus: OrderStatusValue) {
@@ -74,7 +57,7 @@ export function StaffOrderActions({
         showError(result.message);
       }
     } catch {
-      showError(GENERIC_STATUS_CHANGE_ERROR);
+      showError(GENERIC_ORDER_STATUS_CHANGE_ERROR_MESSAGE);
     } finally {
       router.refresh();
       inFlightRef.current = false;
@@ -122,12 +105,7 @@ export function StaffOrderActions({
       ) : null}
 
       {isCancelDialogOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-stone-900/40"
-            aria-hidden="true"
-            onClick={closeCancelDialog}
-          />
+        <DialogOverlay onClose={closeCancelDialog}>
           <div
             role="dialog"
             aria-modal="true"
@@ -164,7 +142,7 @@ export function StaffOrderActions({
               </button>
             </div>
           </div>
-        </div>
+        </DialogOverlay>
       ) : null}
     </div>
   );

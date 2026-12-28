@@ -1,5 +1,10 @@
+import {
+  isValidOrderQuantity,
+  MAX_ITEM_QUANTITY,
+  MIN_ITEM_QUANTITY,
+} from "./order-quantity";
+
 export const CART_STORAGE_KEY = "dn-workshop.cart.v1";
-export const MAX_CART_QUANTITY = 99;
 
 export type CartLine = {
   menuItemId: string;
@@ -34,18 +39,14 @@ export function parseCartLines(raw: string | null): CartLine[] {
         continue;
       }
 
-      if (
-        typeof quantity !== "number" ||
-        !Number.isInteger(quantity) ||
-        quantity < 1
-      ) {
+      if (!isValidOrderQuantity(quantity)) {
         continue;
       }
 
       const currentQuantity = mergedQuantities.get(menuItemId) ?? 0;
       mergedQuantities.set(
         menuItemId,
-        Math.min(MAX_CART_QUANTITY, currentQuantity + quantity),
+        Math.min(MAX_ITEM_QUANTITY, currentQuantity + quantity),
       );
     }
 
@@ -83,6 +84,20 @@ export type ResolvedCartLine = {
   isAvailable: boolean;
 };
 
+export function incrementLine(
+  lines: CartLine[],
+  menuItemId: string,
+): CartLine[] {
+  return lines.map((line) =>
+    line.menuItemId === menuItemId
+      ? {
+          ...line,
+          quantity: Math.min(MAX_ITEM_QUANTITY, line.quantity + 1),
+        }
+      : line,
+  );
+}
+
 export function addOrIncrementLine(
   lines: CartLine[],
   menuItemId: string,
@@ -90,25 +105,10 @@ export function addOrIncrementLine(
   const existing = lines.find((line) => line.menuItemId === menuItemId);
 
   if (!existing) {
-    return [...lines, { menuItemId, quantity: 1 }];
+    return [...lines, { menuItemId, quantity: MIN_ITEM_QUANTITY }];
   }
 
-  return lines.map((line) =>
-    line.menuItemId === menuItemId
-      ? { ...line, quantity: Math.min(MAX_CART_QUANTITY, line.quantity + 1) }
-      : line,
-  );
-}
-
-export function incrementLine(
-  lines: CartLine[],
-  menuItemId: string,
-): CartLine[] {
-  return lines.map((line) =>
-    line.menuItemId === menuItemId
-      ? { ...line, quantity: Math.min(MAX_CART_QUANTITY, line.quantity + 1) }
-      : line,
-  );
+  return incrementLine(lines, menuItemId);
 }
 
 export function decrementLine(
@@ -122,7 +122,7 @@ export function decrementLine(
 
     const quantity = line.quantity - 1;
 
-    return quantity < 1 ? [] : [{ ...line, quantity }];
+    return quantity < MIN_ITEM_QUANTITY ? [] : [{ ...line, quantity }];
   });
 }
 

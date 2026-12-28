@@ -1,15 +1,18 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { createTestPrismaClient } from "../database/helpers";
+import {
+  ORDER_STATUS_LABELS,
+  type ActiveOrderStatus,
+  type OrderStatusValue,
+} from "../../src/lib/order-status";
+import {
+  createTestPrismaClient,
+  resetApplicationData,
+} from "../database/helpers";
 
 const prisma = createTestPrismaClient();
 
 test.beforeEach(async () => {
-  await prisma.$transaction([
-    prisma.orderItem.deleteMany(),
-    prisma.order.deleteMany(),
-    prisma.menuItem.deleteMany(),
-    prisma.category.deleteMany(),
-  ]);
+  await resetApplicationData(prisma);
 });
 
 test.afterAll(async () => {
@@ -23,7 +26,7 @@ async function createOrderFixture({
   createdAt,
   updatedAt,
 }: {
-  status: "PENDING" | "PREPARING" | "READY" | "COMPLETED" | "CANCELLED";
+  status: OrderStatusValue;
   customerName: string;
   customerPhone: string;
   createdAt?: Date;
@@ -90,14 +93,8 @@ async function holdNextServerAction(page: Page) {
   };
 }
 
-function column(page: Page, status: "PENDING" | "PREPARING" | "READY") {
-  const label = {
-    PENDING: "รอเริ่มทำ",
-    PREPARING: "กำลังทำ",
-    READY: "พร้อมรับ",
-  }[status];
-
-  return page.getByRole("region", { name: label });
+function column(page: Page, status: ActiveOrderStatus) {
+  return page.getByRole("region", { name: ORDER_STATUS_LABELS[status] });
 }
 
 test("advances an Order through PENDING, PREPARING, READY, and COMPLETED with immediate updates and history", async ({
@@ -446,7 +443,7 @@ test("rejects a stale two-tab advance when another tab already advanced the Orde
   await secondTab.close();
 });
 
-test("disables a card's action buttons while its status change is in flight", async ({
+test("disables a card's action buttons while its Order Status change is in flight", async ({
   page,
 }) => {
   const order = await createOrderFixture({

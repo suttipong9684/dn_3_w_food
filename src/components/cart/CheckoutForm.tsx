@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { ResolvedCartLine } from "@/lib/cart";
+import { GENERIC_ORDER_ERROR_MESSAGE } from "@/lib/messages";
 import { submitOrder } from "@/server/order-actions";
 import { useCart } from "./cart-context";
 
@@ -49,7 +50,7 @@ export function CheckoutForm({
       setErrorMessage(result.message);
       router.refresh();
     } catch {
-      setErrorMessage("เกิดข้อผิดพลาดในการสั่งซื้อ กรุณาลองใหม่อีกครั้ง");
+      setErrorMessage(GENERIC_ORDER_ERROR_MESSAGE);
       router.refresh();
     } finally {
       setIsSubmitting(false);

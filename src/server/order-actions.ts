@@ -9,22 +9,11 @@ import {
   type PlaceOrderResult,
 } from "@/server/ordering-service";
 
-const GENERIC_STATUS_CHANGE_ERROR_MESSAGE =
-  "เกิดข้อผิดพลาดในการเปลี่ยนสถานะคำสั่งซื้อ กรุณาลองใหม่อีกครั้ง";
-
 export async function submitOrder(input: unknown): Promise<PlaceOrderResult> {
-  try {
-    const result = await placeOrder(input);
+  const result = await placeOrder(input);
 
-    revalidatePath("/");
-    return result;
-  } catch (error) {
-    console.error("Failed to submit order:", error);
-    return {
-      ok: false,
-      message: "เกิดข้อผิดพลาดในการสั่งซื้อ กรุณาลองใหม่อีกครั้ง",
-    };
-  }
+  revalidatePath("/");
+  return result;
 }
 
 export async function changeOrderStatusAction(
@@ -32,25 +21,17 @@ export async function changeOrderStatusAction(
   expectedStatus: OrderStatusValue,
   targetStatus: OrderStatusValue,
 ): Promise<ChangeOrderStatusResult> {
-  try {
-    const result = await changeOrderStatus(
-      orderId,
-      expectedStatus,
-      targetStatus,
-    );
+  const result = await changeOrderStatus(
+    orderId,
+    expectedStatus,
+    targetStatus,
+  );
 
-    revalidatePath("/staff");
+  revalidatePath("/staff");
 
-    if (result.ok) {
-      revalidatePath(`/order/${orderId}`);
-    }
-
-    return result;
-  } catch (error) {
-    console.error("Failed to change order status:", error);
-    return {
-      ok: false,
-      message: GENERIC_STATUS_CHANGE_ERROR_MESSAGE,
-    };
+  if (result.ok) {
+    revalidatePath(`/order/${orderId}`);
   }
+
+  return result;
 }

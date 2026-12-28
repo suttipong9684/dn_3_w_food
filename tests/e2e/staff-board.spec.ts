@@ -1,58 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createTestPrismaClient } from "../database/helpers";
+import type { OrderStatusValue } from "../../src/lib/order-status";
+import {
+  createTestPrismaClient,
+  resetApplicationData,
+} from "../database/helpers";
+import { addToCart, seedMenu } from "./helpers";
 
 const prisma = createTestPrismaClient();
 
 test.beforeEach(async () => {
-  await prisma.$transaction([
-    prisma.orderItem.deleteMany(),
-    prisma.order.deleteMany(),
-    prisma.menuItem.deleteMany(),
-    prisma.category.deleteMany(),
-  ]);
+  await resetApplicationData(prisma);
 });
 
 test.afterAll(async () => {
   await prisma.$disconnect();
 });
-
-async function seedMenu(
-  items: Array<{ name: string; priceSatang: number; isAvailable?: boolean }>,
-) {
-  const category = await prisma.category.create({
-    data: {
-      name: "จานหลัก",
-      sortOrder: 1,
-      menuItems: {
-        create: items.map((item, index) => ({
-          name: item.name,
-          priceSatang: item.priceSatang,
-          isAvailable: item.isAvailable ?? true,
-          sortOrder: index + 1,
-        })),
-      },
-    },
-    include: { menuItems: true },
-  });
-
-  return category.menuItems;
-}
-
-function menuItemCard(page: Page, name: string) {
-  return page
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { name }) });
-}
-
-async function addToCart(page: Page, name: string, times = 1) {
-  const addButton = menuItemCard(page, name).getByRole("button", {
-    name: "เพิ่มลงตะกร้า",
-  });
-
-  for (let index = 0; index < times; index += 1) {
-    await addButton.click();
-  }
-}
 
 async function placeOrderThroughCustomerFlow(
   page: Page,
@@ -99,7 +61,7 @@ async function createOrderFixture({
   customerPhone,
   items,
 }: {
-  status: "PENDING" | "PREPARING" | "READY" | "COMPLETED" | "CANCELLED";
+  status: OrderStatusValue;
   createdAt?: Date;
   updatedAt?: Date;
   customerName: string;
@@ -154,7 +116,7 @@ test("shows three active columns with Thai headings, placeholders, and an empty 
 test("places Orders through the Customer flow and shows them in PENDING oldest first with details", async ({
   page,
 }) => {
-  await seedMenu([
+  await seedMenu(prisma, [
     { name: "ข้าวผัดกุ้ง", priceSatang: 8500 },
     { name: "ชาไทยเย็น", priceSatang: 3500 },
   ]);
@@ -318,7 +280,7 @@ test("groups active Orders by Order Status oldest first and shows Thai elapsed t
   await expect(readyCards.nth(0)).toContainText("3 วันที่ผ่านมา");
 });
 
-test("shows the latest 20 COMPLETED and CANCELLED Orders in history by updatedAt descending with status, Bangkok time, and total", async ({
+test("shows the latest 20 COMPLETED and CANCELLED Orders in history by updatedAt descending with Order Status, Bangkok time, and total", async ({
   page,
 }) => {
   const baseUpdatedAt = new Date("2026-12-27T17:15:00.000Z");
@@ -406,13 +368,13 @@ test("shows the latest 20 COMPLETED and CANCELLED Orders in history by updatedAt
   await expect(twentieth).toContainText("฿85.00");
 });
 
-test("refreshes an open Staff board within the polling interval to show a new Order and a status change without reloading", async ({
+test("refreshes an open Staff board within the polling interval to show a new Order and an Order Status change without reloading", async ({
   page,
   browser,
 }) => {
   test.setTimeout(60_000);
 
-  await seedMenu([{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
+  await seedMenu(prisma, [{ name: "ข้าวผัดกุ้ง", priceSatang: 8500 }]);
 
   let documentRequests = 0;
 

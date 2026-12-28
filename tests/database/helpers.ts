@@ -30,6 +30,24 @@ export function createTestPrismaClient() {
   return createPrismaClient(getTestDatabaseUrl());
 }
 
+export type TestPrismaClient = ReturnType<typeof createTestPrismaClient>;
+
+export async function resetApplicationData(prisma: TestPrismaClient) {
+  await prisma.$transaction([
+    prisma.orderItem.deleteMany(),
+    prisma.order.deleteMany(),
+    prisma.menuItem.deleteMany(),
+    prisma.category.deleteMany(),
+  ]);
+}
+
+export async function clearMenuData(prisma: TestPrismaClient) {
+  await prisma.$transaction([
+    prisma.menuItem.deleteMany(),
+    prisma.category.deleteMany(),
+  ]);
+}
+
 export function runSeedScript(envOverrides: Record<string, string> = {}) {
   return spawnSync(
     process.execPath,
